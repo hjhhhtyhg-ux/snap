@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Megafon</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #fffc00;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+  }
+
+  #app {
+    background: white;
+    padding: 20px;
+    margin: 20px auto;
+    width: 90%;
+    max-width: 400px;
+    border-radius: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  }
+
+  input, button {
+    display: block;
+    margin: 10px auto;
+    padding: 12px;
+    font-size: 16px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+  }
+
+  button {
+    background: black;
+    color: white;
+    width: 45%;
+    cursor: pointer;
+  }
+
+  #messages {
+    max-height: 200px;
+    overflow-y: auto;
+    text-align: left;
+    border: 1px solid #ccc;
+    padding: 10px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+
+  img.message-img {
+    max-width: 80%;
+    margin: 5px 0;
+    border-radius: 10px;
+  }
+
+  @media (max-width: 400px) {
+    button {
+      width: 90%;
+    }
+    input {
+      width: 95%;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>📸 Megafon</h1>
+
+  <div id="auth">
+    <input type="text" id="username" placeholder="Nom d'utilisateur">
+    <input type="password" id="password" placeholder="Mot de passe">
+    <button onclick="register()">Créer un compte</button>
+    <button onclick="login()">Se connecter</button>
+  </div>
+
+  <div id="chat" style="display:none;">
+    <h2 id="welcome"></h2>
+
+    <input type="text" id="friend" placeholder="Ajouter un ami">
+    <button onclick="addFriend()">Ajouter</button>
+
+    <h3>Amis :</h3>
+    <ul id="friends"></ul>
+
+    <h3>Messages :</h3>
+    <div id="messages"></div>
+
+    <input type="text" id="msg" placeholder="Message">
+    <button onclick="sendMsg()">Envoyer</button>
+
+    <input type="file" id="imageInput" accept="image/*" capture="environment">
+    <button onclick="sendImage()">Envoyer une image</button>
+
+    <button onclick="logout()">Déconnexion</button>
+  </div>
+</div>
+
+<script>
+let currentUser = null;
+
+// Créer un compte
+function register() {
+  let user = document.getElementById("username").value.trim();
+  let pass = document.getElementById("password").value.trim();
+
+  if (!user || !pass) return alert("Remplis tout");
+  if (localStorage.getItem(user)) return alert("Nom d'utilisateur déjà utilisé");
+
+  localStorage.setItem(user, JSON.stringify({
+    password: pass,
+    friends: [],
+    messages: []
+  }));
+
+  alert("Compte créé !");
+  document.getElementById("username").value = "";
+  document.getElementById("password").value = "";
+}
+
+// Se connecter
+function login() {
+  let user = document.getElementById("username").value.trim();
+  let pass = document.getElementById("password").value.trim();
+  let data = JSON.parse(localStorage.getItem(user));
+
+  if (!data || data.password !== pass) return alert("Nom d'utilisateur ou mot de passe incorrect");
+
+  currentUser = user;
+  document.getElementById("auth").style.display = "none";
+  document.getElementById("chat").style.display = "block";
+  document.getElementById("welcome").innerText = "Bienvenue " + user;
+
+  loadFriends();
+  loadMessages();
+}
+
+// Déconnexion
+function logout() {
+  location.reload();
+}
+
+// Ajouter un ami
+function addFriend() {
+  let f = document.getElementById("friend").value.trim();
+  if (!f) return;
+  if (!localStorage.getItem(f)) return alert("Utilisateur inexistant");
+
+  let data = JSON.parse(localStorage.getItem(currentUser));
+  if (data.friends.includes(f)) return alert("Déjà ami avec " + f);
+
+  data.friends.push(f);
+  localStorage.setItem(currentUser, JSON.stringify(data));
+  document.getElementById("friend").value = "";
+  loadFriends();
+}
+
+// Afficher la liste d'amis
+function loadFriends() {
+  let data = JSON.parse(localStorage.getItem(currentUser));
+  let list = document.getElementById("friends");
+  list.innerHTML = "";
+  data.friends.forEach(f => {
+    let li = document.createElement("li");
+    li.innerText = f;
+    list.appendChild(li);
+  });
+}
+
+// Envoyer un message texte
+function sendMsg() {
+  let message = document.getElementById("msg").value.trim();
+  if (!message) return;
+
+  let data = JSON.parse(localStorage.getItem(currentUser));
+  data.messages.push({type: "text", content: message});
+  localStorage.setItem(currentUser, JSON.stringify(data));
+
+  document.getElementById("msg").value = "";
+  loadMessages();
+}
+
+// Envoyer une image
+function sendImage() {
+  let input = document.getElementById("imageInput");
+  if (!input.files || !input.files[0]) return;
+
+  let reader = new FileReader();
+  reader.onload = function(e) {
+    let data = JSON.parse(localStorage.getItem(currentUser));
+    data.messages.push({type: "image", content: e.target.result});
+    localStorage.setItem(currentUser, JSON.stringify(data));
+    loadMessages();
+    input.value = "";
+  }
+  reader.readAsDataURL(input.files[0]);
+}
+
+// Afficher les messages
+function loadMessages() {
+  let data = JSON.parse(localStorage.getItem(currentUser));
+  let box = document.getElementById("messages");
+  box.innerHTML = "";
+
+  data.messages.forEach(m => {
+    if (m.type === "text") {
+      let p = document.createElement("p");
+      p.innerText = m.content;
+      box.appendChild(p);
+    } else if (m.type === "image") {
+      let img = document.createElement("img");
+      img.src = m.content;
+      img.className = "message-img";
+      box.appendChild(img);
+    }
+  });
+
+  box.scrollTop = box.scrollHeight;
+}
+</script>
+</body>
+</html>
